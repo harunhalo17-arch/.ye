@@ -1,0 +1,158 @@
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+getgenv().Coins = false
+getgenv().Grab = false
+getgenv().ESP = false
+getgenv().Aimbot = false
+getgenv().KillAura = false
+getgenv().God = false
+getgenv().Fly = false
+getgenv().Speed = 50
+
+local ESPs = {}
+
+local function getRole(plr)
+    local char = plr.Character
+    local backpack = plr:FindFirstChild("Backpack")
+    if char and (char:FindFirstChild("Knife") or backpack:FindFirstChild("Knife")) then return "Murderer" end
+    if char and (char:FindFirstChild("Gun") or backpack:FindFirstChild("Gun")) then return "Sheriff" end
+    return "Innocent"
+end
+
+-- ESP
+local function createESP(plr)
+    if plr == LocalPlayer then return end
+    local box = Drawing.new("Square")
+    box.Thickness = 2; box.Filled = false; box.Transparency = 1; box.Visible = false
+    local name = Drawing.new("Text")
+    name.Size = 14; name.Center = true; name.Outline = true; name.Font = 2; name.Visible = false
+    ESPs[plr] = {box = box, name = name}
+end
+
+for _, plr in Players:GetPlayers() do createESP(plr) end
+Players.PlayerAdded:Connect(createESP)
+
+RunService.RenderStepped:Connect(function()
+    if not getgenv().ESP then return end
+    for plr, esp in pairs(ESPs) do
+        if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local root = plr.Character.HumanoidRootPart
+            local pos, onScreen = Camera:WorldToViewportPoint(root.Position)
+            if onScreen then
+                local size = 2000 / (root.Position - Camera.CFrame.Position).Magnitude
+                esp.box.Size = Vector2.new(size * 2, size * 2.5)
+                esp.box.Position = Vector2.new(pos.X - size, pos.Y - size * 1.25)
+                esp.box.Visible = true
+                local role = getRole(plr)
+                esp.box.Color = role == "Murderer" and Color3.new(1,0,0) or role == "Sheriff" and Color3.new(0,0.4,1) or Color3.new(0,1,0)
+                esp.name.Text = plr.Name .. " [" .. role .. "]"
+                esp.name.Position = Vector2.new(pos.X, pos.Y - size * 1.25 - 20)
+                esp.name.Color = esp.box.Color
+                esp.name.Visible = true
+            else
+                esp.box.Visible = esp.name.Visible = false
+            end
+        end
+    end
+end)
+
+-- Aimbot
+RunService.RenderStepped:Connect(function()
+    if not getgenv().Aimbot or not LocalPlayer.Character then return end
+    local closest, dist = nil, math.huge
+    local myPos = LocalPlayer.Character.HumanoidRootPart.Position
+    for _, plr in Players:GetPlayers() do
+        if plr \~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") then
+            local d = (myPos - plr.Character.Head.Position).Magnitude
+            if d < dist then closest = plr; dist = d end
+        end
+    end
+    if closest then Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, closest.Character.Head.Position) end
+end)
+
+-- Coins + Grab
+spawn(function()
+    while wait(0.1) do
+        if getgenv().Coins then
+            for _, coin in workspace:GetDescendants() do
+                if coin.Name == "Coin" and coin:IsA("BasePart") then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = coin.CFrame * CFrame.new(0,5,-3)
+                end
+            end
+        end
+        if getgenv().Grab then
+            local tool = workspace:FindFirstChild("Gun", true) or workspace:FindFirstChild("Knife", true)
+            if tool and tool.Parent:FindFirstChild("Handle") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame = tool.Handle.CFrame
+            end
+        end
+    end
+end)
+
+-- Kill Aura
+spawn(function()
+    while wait(0.1) do
+        if getgenv().KillAura then
+            for _, plr in Players:GetPlayers() do
+                if plr \~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    plr.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(math.random(-5e4,5e4), 5e4, math.random(-5e4,5e4))
+                end
+            end
+        end
+    end
+end)
+
+-- God + Speed
+spawn(function()
+    while wait(0.5) do
+        local char = LocalPlayer.Character
+        if char then
+            char.Humanoid.WalkSpeed = getgenv().Speed
+            if getgenv().God then
+                char.Humanoid.MaxHealth = math.huge
+                char.Humanoid.Health = math.huge
+            end
+        end
+    end
+end)
+
+-- Fly
+spawn(function()
+    local flyBV
+    while wait() do
+        if getgenv().Fly and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local root = LocalPlayer.Character.HumanoidRootPart
+            if not flyBV then
+                flyBV = Instance.new("BodyVelocity")
+                flyBV.MaxForce = Vector3.new(1e9,1e9,1e9)
+                flyBV.Parent = root
+            end
+            local move = Vector3.new()
+            if UIS:IsKeyDown(Enum.KeyCode.W) then move += Camera.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then move -= Camera.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0,1,0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then move -= Vector3.new(0,1,0) end
+            flyBV.Velocity = move * 50
+        elseif flyBV then
+            flyBV:Destroy()
+            flyBV = nil
+        end
+    end
+end)
+
+print("COMANDI CONSOLE (digita e invia):")
+print("getgenv().Coins = true  -- farm monete")
+print("getgenv().Grab = true    -- prendi gun/knife auto")
+print("getgenv().ESP = true     -- wallhack box + role")
+print("getgenv().Aimbot = true  -- mira testa auto")
+print("getgenv().KillAura = true -- fling uccidi tutti")
+print("getgenv().God = true     -- invincibile")
+print("getgenv().Fly = true     -- vola con WASD + Space/Shift")
+print("getgenv().Speed = 100    -- velocità (cambia numero)")
+print("OFF: = false")
+print("Buon farm Harun! 💰🔥")
